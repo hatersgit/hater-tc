@@ -1793,9 +1793,11 @@ void AuraEffect::HandleAuraModShapeshift(AuraApplication const* aurApp, uint8 mo
     }
     else
     {
+        bool removedLastShapeshift = !target->HasAuraType(SPELL_AURA_MOD_SHAPESHIFT);
+
         // reset model id if no other auras present
         // may happen when aura is applied on linked event on aura removal
-        if (!target->HasAuraType(SPELL_AURA_MOD_SHAPESHIFT))
+        if (removedLastShapeshift)
         {
             target->SetShapeshiftForm(FORM_NONE);
             if (target->GetClass() == CLASS_DRUID)

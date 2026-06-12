@@ -95,6 +95,46 @@ _flags(AFLAG_NONE), _effectsToApply(effMask), _needClientUpdate(false)
     _InitFlags(caster, effMask);
 }
 
+namespace
+{
+bool SendShadowformClientRemoveDuringDispersion(AuraApplication const* removedAura)
+{
+    constexpr uint32 SPELL_PRIEST_SHADOWFORM = 15473;
+    constexpr uint32 SPELL_PRIEST_DISPERSION = 47585;
+
+    Unit* target = removedAura ? removedAura->GetTarget() : nullptr;
+    if (!target
+        || removedAura->GetBase()->GetId() != SPELL_PRIEST_SHADOWFORM
+        || target->GetTypeId() != TYPEID_PLAYER
+        || !target->IsMounted()
+        || !target->HasAura(SPELL_PRIEST_DISPERSION))
+        return false;
+
+    AuraApplication const* dispersion = target->GetAuraApplication(SPELL_PRIEST_DISPERSION);
+    if (!dispersion || dispersion->GetSlot() >= MAX_AURAS)
+        return false;
+
+    // Removing Shadowform while Dispersion's visual kit is active can make the
+    // client detach the mount model. Temporarily clear the Dispersion aura only
+    // on the client, remove Shadowform normally, then restore Dispersion.
+    WorldPackets::Spells::AuraUpdate dispersionRemove;
+    dispersionRemove.UnitGUID = target->GetGUID();
+    dispersionRemove.Aura.Slot = dispersion->GetSlot();
+    target->SendMessageToSet(dispersionRemove.Write(), true);
+
+    WorldPackets::Spells::AuraUpdate shadowformRemove;
+    shadowformRemove.UnitGUID = target->GetGUID();
+    removedAura->BuildUpdatePacket(shadowformRemove.Aura, true);
+    target->SendMessageToSet(shadowformRemove.Write(), true);
+
+    WorldPackets::Spells::AuraUpdate dispersionApply;
+    dispersionApply.UnitGUID = target->GetGUID();
+    dispersion->BuildUpdatePacket(dispersionApply.Aura, false);
+    target->SendMessageToSet(dispersionApply.Write(), true);
+    return true;
+}
+}
+
 void AuraApplication::_Remove()
 {
     uint8 slot = GetSlot();
@@ -121,7 +161,8 @@ void AuraApplication::_Remove()
     if (slot < MAX_AURAS)
     {
         GetTarget()->RemoveVisibleAura(slot);
-        ClientUpdate(true);
+        if (!SendShadowformClientRemoveDuringDispersion(this))
+            ClientUpdate(true);
     }
 }
 

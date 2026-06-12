@@ -54,6 +54,7 @@ enum PriestSpells
     SPELL_PRIEST_PENANCE_R1_HEAL                    = 47757,
     SPELL_PRIEST_REFLECTIVE_SHIELD_TRIGGERED        = 33619,
     SPELL_PRIEST_REFLECTIVE_SHIELD_R1               = 33201,
+    SPELL_PRIEST_SHADOWFORM                         = 15473,
     SPELL_PRIEST_SHADOW_WORD_DEATH                  = 32409,
     SPELL_PRIEST_T9_HEALING_2P                      = 67201,
     SPELL_PRIEST_VAMPIRIC_TOUCH_DISPEL              = 64085,
@@ -317,12 +318,43 @@ class spell_pri_dispersion : public AuraScript
         Unit* target = GetTarget();
         target->RemoveAurasDueToSpell(SPELL_PRIEST_DISPERSION_MOD_POWER);
         target->RemoveAurasDueToSpell(SPELL_PRIEST_DISPERSION_IMMUNITY);
+
+        if (target->GetTypeId() == TYPEID_PLAYER)
+        {
+            if (!target->HasAuraType(SPELL_AURA_MOD_SHAPESHIFT) && target->GetShapeshiftForm() == FORM_SHADOW)
+                target->SetShapeshiftForm(FORM_NONE);
+
+            target->QueueMountDisplayRefresh();
+        }
     }
 
     void Register() override
     {
         AfterEffectApply += AuraEffectApplyFn(spell_pri_dispersion::AfterApply, EFFECT_0, SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN, AURA_EFFECT_HANDLE_REAL);
         AfterEffectRemove += AuraEffectRemoveFn(spell_pri_dispersion::AfterRemove, EFFECT_0, SPELL_AURA_MOD_DAMAGE_PERCENT_TAKEN, AURA_EFFECT_HANDLE_REAL);
+    }
+};
+
+// 15473 - Shadowform
+class spell_pri_shadowform : public AuraScript
+{
+    PrepareAuraScript(spell_pri_shadowform);
+
+    bool Validate(SpellInfo const* /*spellInfo*/) override
+    {
+        return ValidateSpellInfo({ SPELL_PRIEST_SHADOWFORM });
+    }
+
+    void AfterRemove(AuraEffect const* /*aurEff*/, AuraEffectHandleModes /*mode*/)
+    {
+        if (Unit* target = GetTarget())
+            if (target->GetTypeId() == TYPEID_PLAYER)
+                target->QueueForceDisplayUpdate();
+    }
+
+    void Register() override
+    {
+        AfterEffectRemove += AuraEffectRemoveFn(spell_pri_shadowform::AfterRemove, EFFECT_0, SPELL_AURA_MOD_SHAPESHIFT, AURA_EFFECT_HANDLE_REAL);
     }
 };
 
@@ -1385,6 +1417,7 @@ void AddSC_priest_spell_scripts()
     RegisterSpellAndAuraScriptPair(spell_pri_power_word_shield, spell_pri_power_word_shield_aura);
     RegisterSpellScript(spell_pri_prayer_of_mending_heal);
     RegisterSpellScript(spell_pri_renew);
+    RegisterSpellScript(spell_pri_shadowform);
     RegisterSpellScript(spell_pri_shadowfiend_death);
     RegisterSpellScript(spell_pri_shadow_word_death);
     RegisterSpellScript(spell_pri_vampiric_embrace);

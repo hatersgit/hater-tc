@@ -1583,6 +1583,9 @@ class TC_GAME_API Unit : public WorldObject
         virtual void SetDisplayId(uint32 modelId);
         uint32 GetNativeDisplayId() const { return GetUInt32Value(UNIT_FIELD_NATIVEDISPLAYID); }
         void RestoreDisplayId();
+        void SendForceDisplayUpdate();
+        void QueueForceDisplayUpdate() { _forceDisplayUpdate = true; }
+        void QueueMountDisplayRefresh() { _mountDisplayRefresh = true; }
         void SetNativeDisplayId(uint32 displayId) { SetUInt32Value(UNIT_FIELD_NATIVEDISPLAYID, displayId); }
         void SetTransformSpell(uint32 spellid) { m_transformSpell = spellid;}
         uint32 GetTransformSpell() const { return m_transformSpell;}
@@ -1860,6 +1863,9 @@ class TC_GAME_API Unit : public WorldObject
         GameObjectList m_gameObj;
 
         uint32 m_transformSpell;
+        bool _forceDisplayUpdate;
+        bool _mountDisplayRefresh;
+        uint32 _pendingMountDisplayRestore;
 
         Spell* m_currentSpells[CURRENT_MAX_SPELL];
 
